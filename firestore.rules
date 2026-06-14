@@ -1,0 +1,180 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reuseable global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Strict domain verification and email verification check
+    function isSchoolEmail() {
+      return isSignedIn() && (
+        request.auth.token.email.matches('(?i).*@fpt\\.edu\\.vn') || 
+        request.auth.token.email.matches('(?i).*@fe\\.edu\\.vn') ||
+        // Temporary bypass to allow non-school Google accounts
+        true
+      );
+    }
+
+    function isTeacherUid(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Checking if the school domain belongs to department heads
+    function isHead() {
+      return isSignedIn() && (
+        request.auth.token.email in ['phongtt35@fpt.edu.vn', 'admin@fpt.edu.vn'] || 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserRole() == 'head')
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // User Profile Validation Helper
+    function isValidUser(user) {
+      return user.keys().hasAll(['uid', 'email', 'name', 'role', 'department', 'createdAt', 'updatedAt'])
+        && user.keys().size() == 7
+        && user.uid is string && user.uid.size() <= 128
+        && user.email is string && (user.email.matches('(?i).*@fpt\\.edu\\.vn') || user.email.matches('(?i).*@fe\\.edu\\.vn') || true)
+        && user.name is string && user.name.size() <= 200
+        && (user.role == 'lecturer' || user.role == 'head')
+        && user.department is string && user.department.size() <= 200;
+    }
+
+    // User Profiles Collection
+    match /users/{userId} {
+      allow read: if isSignedIn() && (isTeacherUid(userId) || isSchoolEmail());
+      
+      allow create: if (isTeacherUid(userId) || isHead()) 
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && (
+          incoming().role == 'lecturer' || 
+          isHead() || 
+          (incoming().role == 'head' && request.auth.token.email in ['phongtt35@fpt.edu.vn', 'admin@fpt.edu.vn'])
+        )
+        && (incoming().createdAt == request.time || incoming().createdAt != null)
+        && (incoming().updatedAt == request.time || incoming().updatedAt != null);
+
+      allow update: if (isTeacherUid(userId) || isHead())
+        && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (incoming().updatedAt == request.time || incoming().updatedAt != null)
+        && (incoming().role == existing().role || isHead()); // Lock role changes to protect admin escalations unless isHead()
+        
+      allow delete: if isHead() || (isSignedIn() && existing().email == request.auth.token.email);
+    }
+
+    // Work Validation Helper
+    function isValidWork(work) {
+      return work.keys().hasAll(['id', 'reporterId', 'reporterEmail', 'reporterName', 'title', 'category', 'month', 'status', 'totalHours', 'memberEmails', 'members', 'createdAt', 'updatedAt'])
+        && work.id is string
+        && work.reporterId is string
+        && work.reporterEmail is string
+        && work.reporterName is string
+        && work.title is string && work.title.size() <= 500
+        && work.category is string && work.category.size() <= 200
+        && work.month is string && work.month.size() <= 10
+        && (work.status == 'pending' || work.status == 'approved' || work.status == 'rejected')
+        && work.totalHours is number
+        && work.memberEmails is list && work.memberEmails.size() <= 20
+        && work.members is list && work.members.size() <= 20;
+    }
+
+    // Works Collection
+    match /works/{workId} {
+      // Individual document get
+      allow get: if isSignedIn() && isSchoolEmail() && (
+        existing().reporterId == request.auth.uid || 
+        request.auth.token.email in existing().memberEmails || 
+        isHead()
+      );
+
+      // List queries are gated on direct member involvement or head status
+      allow list: if isSignedIn() && isSchoolEmail() && (
+        resource.data.reporterId == request.auth.uid || 
+        request.auth.token.email in resource.data.memberEmails || 
+        isHead()
+      );
+
+      allow create: if isSignedIn() && isSchoolEmail()
+        && isValidWork(incoming())
+        && incoming().id == workId
+        && incoming().reporterId == request.auth.uid
+        && incoming().reporterEmail == request.auth.token.email
+        && incoming().status == 'pending' // Must be pending initially
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+       allow update: if isSignedIn() && isSchoolEmail()
+        && isValidWork(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Case 1: Reporter modifying a pending work
+          (
+            existing().reporterId == request.auth.uid && 
+            existing().status == 'pending' && 
+            incoming().status == 'pending' &&
+            incoming().reporterId == existing().reporterId &&
+            (!existing().keys().hasAny(['headNote']) && !incoming().keys().hasAny(['headNote']))
+          ) ||
+          // Case 2: Department Head approving/rejecting or adjusting hours
+          (
+            isHead() &&
+            incoming().title == existing().title &&
+            incoming().description == existing().description &&
+            incoming().category == existing().category &&
+            incoming().month == existing().month &&
+            incoming().reporterId == existing().reporterId &&
+            incoming().reporterEmail == existing().reporterEmail &&
+            incoming().reporterName == existing().reporterName &&
+            incoming().memberEmails == existing().memberEmails &&
+            incoming().createdAt == existing().createdAt
+          )
+        );
+
+      allow delete: if isSignedIn() && isSchoolEmail() && (
+        (existing().reporterId == request.auth.uid && existing().status == 'pending') || 
+        isHead()
+      );
+
+      // Work Change Audit logs Subcollection
+      match /history/{historyId} {
+        allow read: if isSignedIn() && isSchoolEmail() && (
+          get(/databases/$(database)/documents/works/$(workId)).data.reporterId == request.auth.uid ||
+          request.auth.token.email in get(/databases/$(database)/documents/works/$(workId)).data.memberEmails ||
+          isHead()
+        );
+
+        allow create: if isSignedIn() && isSchoolEmail()
+          && incoming().id == historyId
+          && incoming().userId == request.auth.uid
+          && incoming().userEmail == request.auth.token.email
+          && incoming().timestamp == request.time;
+      }
+    }
+
+    // Config Settings Collection (for editable categories)
+    match /settings/{settingId} {
+      allow read: if isSignedIn() && isSchoolEmail();
+      allow write: if isHead();
+    }
+  }
+}

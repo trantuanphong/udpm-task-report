@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "user": {
+      "title": "User Profile",
+      "description": "User profile for lecturers and department heads.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user ID matching Auth UID" },
+        "email": { "type": "string", "description": "University email ending in @fpt.edu.vn or @fe.edu.vn" },
+        "name": { "type": "string", "description": "Display name of the lecturer" },
+        "role": { "type": "string", "enum": ["lecturer", "head"], "description": "User role: lecturer or department head" },
+        "department": { "type": "string", "description": "Department name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Time of registration" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Time of last profile update" }
+      },
+      "required": ["uid", "email", "name", "role", "department", "createdAt", "updatedAt"]
+    },
+    "work": {
+      "title": "Work hours claim",
+      "description": "Declared academic task or work with collaborators and hour allocations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Work document ID" },
+        "reporterId": { "type": "string", "description": "UID of lecturer declaring the work" },
+        "reporterEmail": { "type": "string", "description": "Email of lecturer declaring the work" },
+        "reporterName": { "type": "string", "description": "Name of lecturer declaring the work" },
+        "title": { "type": "string", "description": "Short title of the task" },
+        "description": { "type": "string", "description": "Detailed explanation of the task" },
+        "category": { "type": "string", "description": "Category: Giảng dạy, Nghiên cứu khoa học, Biên soạn tài liệu, Hoạt động bộ môn, Khác" },
+        "month": { "type": "string", "description": "Reporting month in YYYY-MM format" },
+        "declaredAt": { "type": "string", "format": "date-time", "description": "Declaration timestamp" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "Approval status" },
+        "totalHours": { "type": "number", "description": "Total summary of declared hours" },
+        "memberEmails": { "type": "array", "description": "List of participant emails used for indices" },
+        "members": { "type": "array", "description": "List of participant detailed configurations" },
+        "headNote": { "type": "string", "description": "Note added by Department Head" },
+        "approvedAt": { "type": "string", "format": "date-time", "description": "Timestamp when approved or rejected" },
+        "approvedBy": { "type": "string", "description": "Department Head UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["id", "reporterId", "reporterEmail", "reporterName", "title", "category", "month", "status", "totalHours", "memberEmails", "members", "createdAt", "updatedAt"]
+    },
+    "workHistory": {
+      "title": "Work history log",
+      "description": "Actions done on a work document (create, update, approve, etc.).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Log ID" },
+        "userId": { "type": "string", "description": "UID of actions producer" },
+        "userName": { "type": "string", "description": "Name of action producer" },
+        "userEmail": { "type": "string", "description": "Email of action producer" },
+        "action": { "type": "string", "description": "Action name: create, update, approve, reject" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Action timing" },
+        "details": { "type": "string", "description": "Detailed log message" }
+      },
+      "required": ["id", "userId", "userName", "userEmail", "action", "timestamp", "details"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "user",
+      "description": "User profiles indexed by UID."
+    },
+    "works/{workId}": {
+      "schema": "work",
+      "description": "Declared works list."
+    },
+    "works/{workId}/history/{historyId}": {
+      "schema": "workHistory",
+      "description": "Audit logs for changes made on a work document."
+    }
+  }
+}
