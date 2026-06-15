@@ -20,7 +20,7 @@ export default function AuthGate({ errorString, handleSignIn }: AuthGateProps) {
             <GraduationCap className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-black bg-gradient-to-r from-orange-600 to-orange-500 bg-clip-text text-transparent tracking-tight">
-            HourFlow
+            Bộ môn Ứng dụng Phần mềm
           </h1>
           <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">
             Trường Cao đẳng FPT Polytechnic
@@ -35,15 +35,6 @@ export default function AuthGate({ errorString, handleSignIn }: AuthGateProps) {
         )}
 
         <div className="space-y-4">
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-slate-500 text-xs leading-relaxed space-y-2">
-            <p className="font-semibold text-slate-700">Yêu cầu đăng nhập:</p>
-            <ul className="list-disc pl-4 space-y-1">
-              <li>Sử dụng hộp thư FPT Polytechnic (@fpt.edu.vn / @fe.edu.vn)</li>
-              <li>Hệ thống lưu giữ dữ liệu và quy đổi giờ trực tiếp trên Firebase</li>
-              <li>Dành cho Giảng viên và Trưởng bộ môn liên lạc.</li>
-            </ul>
-          </div>
-
           <button
             onClick={handleSignIn}
             className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2.5 transition active:scale-98 cursor-pointer"
@@ -69,10 +60,6 @@ export default function AuthGate({ errorString, handleSignIn }: AuthGateProps) {
             </svg>
             Đăng nhập với Google
           </button>
-        </div>
-
-        <div className="text-center font-mono text-[9px] text-slate-400">
-          Powered by Firebase Premium Cluster
         </div>
 
       </div>

@@ -1,6 +1,6 @@
 {
-  "name": "HourFlow",
-  "description": "Hệ thống quản lý và quy đổi giờ công tác HourFlow dành cho trường Cao đẳng FPT Polytechnic.",
+  "name": "FPL UDPM",
+  "description": "Bộ môn Ứng dụng Phần mêm trường Cao đẳng FPT Polytechnic.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

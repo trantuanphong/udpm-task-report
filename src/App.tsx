@@ -15,7 +15,8 @@ import {
   onSnapshot,
   doc,
   setDoc,
-  deleteDoc
+  deleteDoc,
+  serverTimestamp
 } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 import { 
@@ -29,6 +30,7 @@ import {
   getCategories
 } from './lib/services';
 import { UserProfile, WorkClaim, UserRole, WorkStatus } from './types';
+import toast, { Toaster } from 'react-hot-toast';
 
 // Subcomponents
 import HoursDeclaimForm from './components/HoursDeclaimForm';
@@ -97,20 +99,10 @@ export default function App() {
 
       if (user) {
         const uEmail = user.email || "";
-        const validDomain = uEmail.endsWith('@fpt.edu.vn') || uEmail.endsWith('@fe.edu.vn');
-        
-        if (!validDomain) {
-          setErrorString("Chỉ chấp nhận tài khoản Google của trường Cao đẳng FPT Polytechnic (@fpt.edu.vn hoặc @fe.edu.vn)!");
-          await signOut(auth);
-          setCurrentUser(null);
-          setUserProfile(null);
-          setLoading(false);
-          return;
-        }
 
         try {
           // Config default head emails from .env
-          const headEmailsConfig = (import.meta as any).env.VITE_HEAD_EMAILS || 'phongtt35@fpt.edu.vn,admin@fpt.edu.vn';
+          const headEmailsConfig = (import.meta as any).env.VITE_HEAD_EMAILS || 'phongtt35@fpt.edu.vn';
           const headEmails = headEmailsConfig.split(',').map((email: string) => email.trim().toLowerCase());
           const isDefaultHead = headEmails.includes(uEmail.toLowerCase());
 
@@ -132,15 +124,18 @@ export default function App() {
               const migratedProfile = {
                 ...foundData,
                 uid: user.uid,
-                updatedAt: new Date().toISOString()
-              } as UserProfile;
+                updatedAt: serverTimestamp()
+              };
 
               // Save new document under actual user.uid
               await setDoc(doc(db, 'users', user.uid), migratedProfile);
               // Delete temporary dummy pre-registered document
               await deleteDoc(doc(db, 'users', oldUid));
               
-              profile = migratedProfile;
+              profile = {
+                ...migratedProfile,
+                updatedAt: new Date().toISOString()
+              } as any;
             } else {
               profile = foundData;
             }
@@ -156,6 +151,7 @@ export default function App() {
           } else {
             // Not in lecturer registry list and not a default CNBM. Access Denied!
             setErrorString("Tài khoản của bạn chưa được Chủ nhiệm bộ môn thêm vào danh sách quản lý giảng viên. Vui lòng liên hệ Chủ nhiệm bộ môn để được cấp quyền truy cập.");
+            toast.error("Tài khoản chưa được phê duyệt truy cập. Vui lòng liên hệ Chủ nhiệm bộ môn.");
             await signOut(auth);
             setCurrentUser(null);
             setUserProfile(null);
@@ -165,9 +161,15 @@ export default function App() {
 
           setCurrentUser(user);
           setUserProfile(profile);
+          
+          if (sessionStorage.getItem('just_logged_in') === 'true') {
+            toast.success("Đăng nhập thành công!");
+            sessionStorage.removeItem('just_logged_in');
+          }
         } catch (e: any) {
           console.error("Auth process error: ", e);
           setErrorString("Không thể xác minh thông tin tài khoản trên cơ sở dữ liệu. Vui lòng thử lại.");
+          toast.error("Không thể xác minh thông tin tài khoản trên cơ sở dữ liệu. Vui lòng thử lại.");
           await signOut(auth);
           setCurrentUser(null);
           setUserProfile(null);
@@ -279,16 +281,21 @@ export default function App() {
     setErrorString(null);
     setLoading(true);
     const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({
-      hd: 'fpt.edu.vn' // suggest school login option
-    });
+    // provider.setCustomParameters({
+    //   hd: 'fpt.edu.vn' // suggest school login option
+    // });
     
     try {
+      sessionStorage.setItem('just_logged_in', 'true');
       await signInWithPopup(auth, provider);
     } catch (err: any) {
+      sessionStorage.removeItem('just_logged_in');
       console.error(err);
       if (err.code !== 'auth/popup-closed-by-user') {
         setErrorString("Quá trình kết nối Google Auth thất bại.");
+        toast.error("Quá trình kết nối Google Auth thất bại.");
+      } else {
+        toast.error("Đã hủy đăng nhập.");
       }
     } finally {
       setLoading(false);
@@ -362,6 +369,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 space-y-4">
+        <Toaster position="top-right" />
         <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
         <div className="text-center">
           <p className="font-bold text-slate-800 text-sm">HourFlow - FPT Polytechnic</p>
@@ -374,16 +382,19 @@ export default function App() {
   // Auth gate page
   if (!currentUser || !userProfile) {
     return (
-      <AuthGate
-        errorString={errorString}
-        handleSignIn={handleSignIn}
-      />
+      <>
+        <Toaster position="top-right" />
+        <AuthGate
+          errorString={errorString}
+          handleSignIn={handleSignIn}
+        />
+      </>
     );
   }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800" id="dashboard-layout">
-      
+      <Toaster position="top-right" />
       {/* Main Bar Navigation */}
       <NavBar
         userProfile={userProfile}

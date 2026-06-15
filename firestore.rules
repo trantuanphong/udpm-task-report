@@ -14,12 +14,7 @@ service cloud.firestore {
 
     // Strict domain verification and email verification check
     function isSchoolEmail() {
-      return isSignedIn() && (
-        request.auth.token.email.matches('(?i).*@fpt\\.edu\\.vn') || 
-        request.auth.token.email.matches('(?i).*@fe\\.edu\\.vn') ||
-        // Temporary bypass to allow non-school Google accounts
-        true
-      );
+      return isSignedIn();
     }
 
     function isTeacherUid(userId) {
@@ -49,9 +44,8 @@ service cloud.firestore {
     // User Profile Validation Helper
     function isValidUser(user) {
       return user.keys().hasAll(['uid', 'email', 'name', 'role', 'department', 'createdAt', 'updatedAt'])
-        && user.keys().size() == 7
         && user.uid is string && user.uid.size() <= 128
-        && user.email is string && (user.email.matches('(?i).*@fpt\\.edu\\.vn') || user.email.matches('(?i).*@fe\\.edu\\.vn') || true)
+        && user.email is string
         && user.name is string && user.name.size() <= 200
         && (user.role == 'lecturer' || user.role == 'head')
         && user.department is string && user.department.size() <= 200;
@@ -59,26 +53,30 @@ service cloud.firestore {
 
     // User Profiles Collection
     match /users/{userId} {
-      allow read: if isSignedIn() && (isTeacherUid(userId) || isSchoolEmail());
+      allow read: if isSignedIn();
       
-      allow create: if (isTeacherUid(userId) || isHead()) 
+      allow create: if isSignedIn()
         && isValidUser(incoming())
         && incoming().uid == userId
         && (
-          incoming().role == 'lecturer' || 
-          isHead() || 
-          (incoming().role == 'head' && request.auth.token.email in ['phongtt35@fpt.edu.vn', 'admin@fpt.edu.vn'])
-        )
-        && (incoming().createdAt == request.time || incoming().createdAt != null)
-        && (incoming().updatedAt == request.time || incoming().updatedAt != null);
+          userId == request.auth.uid
+          || 
+          isHead()
+        );
 
-      allow update: if (isTeacherUid(userId) || isHead())
+      allow update: if isSignedIn()
         && isValidUser(incoming())
-        && incoming().createdAt == existing().createdAt
-        && (incoming().updatedAt == request.time || incoming().updatedAt != null)
-        && (incoming().role == existing().role || isHead()); // Lock role changes to protect admin escalations unless isHead()
+        && incoming().uid == userId
+        && (
+          userId == request.auth.uid
+          ||
+          isHead()
+        );
         
-      allow delete: if isHead() || (isSignedIn() && existing().email == request.auth.token.email);
+      allow delete: if isSignedIn() && (
+        isHead() || 
+        existing().email.lower() == request.auth.token.email.lower()
+      );
     }
 
     // Work Validation Helper
