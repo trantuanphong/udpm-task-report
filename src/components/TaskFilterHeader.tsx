@@ -9,7 +9,10 @@ interface TaskFilterHeaderProps {
   setStatusFilter: (value: string) => void;
   searchFilter: string;
   setSearchFilter: (value: string) => void;
+  monthFilter: string;
+  setMonthFilter: (value: string) => void;
   categories: string[];
+  months: string[];
 }
 
 export default function TaskFilterHeader({
@@ -19,11 +22,25 @@ export default function TaskFilterHeader({
   setStatusFilter,
   searchFilter,
   setSearchFilter,
-  categories
+  monthFilter,
+  setMonthFilter,
+  categories,
+  months
 }: TaskFilterHeaderProps) {
   return (
     <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={monthFilter}
+          onChange={e => setMonthFilter(e.target.value)}
+          className="text-xs bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 font-medium text-slate-600 focus:outline-none focus:border-orange-500"
+        >
+          <option value="all">Tất cả thời gian</option>
+          {months.map((m, i) => (
+            <option key={i} value={m}>Tháng {m.split('-')[1]}/{m.split('-')[0]}</option>
+          ))}
+        </select>
+
         <select
           value={categoryFilter}
           onChange={e => setCategoryFilter(e.target.value)}

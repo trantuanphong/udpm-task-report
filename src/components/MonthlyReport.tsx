@@ -4,13 +4,12 @@ import { WorkClaim, WorkStatus } from '../types';
 
 interface MonthlyReportProps {
   works: WorkClaim[];
+  monthFilter: string;
+  setMonthFilter: (value: string) => void;
+  months: string[];
 }
 
-export default function MonthlyReport({ works }: MonthlyReportProps) {
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+export default function MonthlyReport({ works, monthFilter, setMonthFilter, months }: MonthlyReportProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [printPreviewMode, setPrintPreviewMode] = useState(false);
@@ -20,7 +19,7 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
 
   // Filter works by selectors
   const filteredWorks = works.filter(w => {
-    const matchesMonth = !selectedMonth || w.month === selectedMonth;
+    const matchesMonth = monthFilter === 'all' || w.month === monthFilter;
     const matchesCategory = selectedCategory === 'all' || w.category === selectedCategory;
     
     const searchLower = searchQuery.toLowerCase().trim();
@@ -77,13 +76,13 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
     // CSV Header row
     let csvContent = "\uFEFF"; // UTF-8 BOM for Excel compatibility with Vietnamese characters
     csvContent += "BÁO CÁO TỔNG HỢP GIỜ CÔNG TÁC QUY ĐỔI - BỘ MÔN ỨNG DỤNG PHẦN MỀM\n";
-    csvContent += `Tháng báo cáo: ${selectedMonth || "Tất cả"}\n\n`;
+    csvContent += `Tháng báo cáo: ${monthFilter === 'all' ? "Tất cả" : monthFilter}\n\n`;
     
     // Section 1: Aggregate per lecturer
     csvContent += "--- THỐNG KÊ GIỜ CÔNG THEO GIẢNG VIÊN ---\n";
     csvContent += "Họ và tên,Email Giảng viên,Tháng,Tổng giờ khai báo (h),Tổng giờ duyệt quy đổi (h)\n";
     aggregateLecturers.forEach(item => {
-      csvContent += `"${item.name}","${item.email}","${selectedMonth}",${item.declared},${item.approved}\n`;
+      csvContent += `"${item.name}","${item.email}","${monthFilter === 'all' ? 'Tổng hợp' : monthFilter}",${item.declared},${item.approved}\n`;
     });
     csvContent += "\n\n";
 
@@ -101,7 +100,7 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `BaoCao_GioCong_BomonUDPM_${selectedMonth || "Tonghop"}.csv`);
+    link.setAttribute("download", `BaoCao_GioCong_BomonUDPM_${monthFilter === 'all' ? "Tonghop" : monthFilter}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -153,13 +152,16 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="flex items-center gap-2 border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50/50">
             <Calendar className="w-4 h-4 text-slate-400" />
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
+            <select
+              value={monthFilter}
+              onChange={e => setMonthFilter(e.target.value)}
               className="text-xs bg-transparent focus:outline-none w-full font-medium"
-              placeholder="Chọn tháng"
-            />
+            >
+              <option value="all">Tất cả thời gian</option>
+              {months.map((m, i) => (
+                <option key={i} value={m}>Tháng {m.split('-')[1]}/{m.split('-')[0]}</option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-2 border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50/50">
@@ -266,8 +268,10 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
         {/* Aggregate Detailed Grid */}
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm lg:col-span-2 space-y-4">
           <div>
-            <h4 className="text-sm font-bold text-slate-700">Chi tiết hoạt động tháng {selectedMonth}</h4>
-            <p className="text-xs text-slate-400 mt-0.5">Chi tiết phân vùng giờ công tương tác cho tháng.</p>
+            <h4 className="text-sm font-bold text-slate-700">
+              Chi tiết hoạt động {monthFilter === 'all' ? 'tất cả thời gian' : `tháng ${monthFilter.split('-')[1]}/${monthFilter.split('-')[0]}`}
+            </h4>
+            <p className="text-xs text-slate-400 mt-0.5">Chi tiết phân vùng giờ công tương tác.</p>
           </div>
 
           <div className="border border-slate-100 rounded-xl overflow-hidden text-sm max-h-[380px] overflow-y-auto">
@@ -333,7 +337,7 @@ export default function MonthlyReport({ works }: MonthlyReportProps) {
             <div className="text-xs uppercase font-semibold">TẬP ĐOÀN FPT • TRƯỜNG CAO ĐẲNG FPT POLYTECHNIC</div>
             <div className="text-md font-bold uppercase tracking-wider">HỘI ĐỒNG BAN CHỦ NHIỆM BỘ MÔN ỨNG DỤNG PHẦN MỀM</div>
             <div className="text-xl font-bold uppercase text-slate-900 mt-2">BẢN TỔNG HỢP VÀ QUY ĐỔI GIỜ CÔNG TÁC PHÊ DUYỆT</div>
-            <div className="text-xs italic text-slate-600">Tháng: {selectedMonth} • Biên soạn tự động từ hệ thống Firestore Auth</div>
+            <div className="text-xs italic text-slate-600">Thời gian: {monthFilter === 'all' ? 'Tất cả' : `Tháng ${monthFilter.split('-')[1]}/${monthFilter.split('-')[0]}`} • Biên soạn tự động từ hệ thống Firestore Auth</div>
           </div>
 
           <div className="mt-8 space-y-6">

@@ -105,9 +105,9 @@ service cloud.firestore {
       );
 
       // List queries are gated on direct member involvement or head status
-      allow list: if isSignedIn() && isSchoolEmail() && (
+      allow list: if isSignedIn() && (
         resource.data.reporterId == request.auth.uid || 
-        request.auth.token.email in resource.data.memberEmails || 
+        request.auth.token.email in resource.data.memberEmails ||
         isHead()
       );
 

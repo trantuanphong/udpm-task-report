@@ -18,15 +18,21 @@ interface PendingApprovalsProps {
   currentUser: { uid: string; email: string; name: string };
   onSelectWork: (work: WorkClaim) => void;
   onRefresh: () => void;
+  monthFilter: string;
+  setMonthFilter: (value: string) => void;
+  months: string[];
 }
 
 export default function PendingApprovals({
   works,
   currentUser,
   onSelectWork,
-  onRefresh
+  onRefresh,
+  monthFilter,
+  setMonthFilter,
+  months
 }: PendingApprovalsProps) {
-  const pendingWorks = works.filter(w => w.status === WorkStatus.PENDING);
+  const pendingWorks = works.filter(w => w.status === WorkStatus.PENDING && (monthFilter === 'all' || w.month === monthFilter));
   
   // Filtering states
   const [searchTerm, setSearchTerm] = useState('');
@@ -165,15 +171,28 @@ export default function PendingApprovals({
           Hồ sơ công việc cần xử lý ({filteredPending.length})
         </div>
 
-        <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50/50 w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Tìm theo giảng viên, hoạt động..."
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            className="text-xs bg-transparent focus:outline-none w-full font-sans"
-          />
+        <div className="flex items-center gap-2">
+          <select
+            value={monthFilter}
+            onChange={e => setMonthFilter(e.target.value)}
+            className="text-xs bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5 font-medium text-slate-600 focus:outline-none focus:border-orange-500"
+          >
+            <option value="all">Tất cả thời gian</option>
+            {months.map((m, i) => (
+              <option key={i} value={m}>Tháng {m.split('-')[1]}/{m.split('-')[0]}</option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50/50 w-full md:w-64">
+            <Search className="w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Tìm theo giảng viên, hoạt động..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className="text-xs bg-transparent focus:outline-none w-full font-sans"
+            />
+          </div>
         </div>
       </div>
 

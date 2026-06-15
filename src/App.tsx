@@ -75,6 +75,10 @@ export default function App() {
   const [searchFilter, setSearchFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [monthFilter, setMonthFilter] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   const handleSignOut = async () => {
     try {
@@ -193,7 +197,7 @@ export default function App() {
   // Safety redirect: If not a HOD, reset active tab away from HOD restricted screens
   useEffect(() => {
     if (userProfile && userProfile.role !== UserRole.HEAD) {
-      if (activeTab === 'lecturers' || activeTab === 'approvals' || activeTab === 'categories') {
+      if (activeTab === 'lecturers' || activeTab === 'approvals' || activeTab === 'categories' || activeTab === 'reports') {
         setActiveTab('my-tasks');
       }
     }
@@ -239,13 +243,13 @@ export default function App() {
         // Fetch where reporterId == user.uid
         const qCreated = query(
           collection(db, 'works'), 
-          where('reporterId', '==', userProfile?.uid)
+          where('reporterId', '==', currentUser?.uid)
         );
         
         // Fetch where memberEmails array-contains user.email
         const qJoined = query(
           collection(db, 'works'), 
-          where('memberEmails', 'array-contains', userProfile?.email.toLowerCase())
+          where('memberEmails', 'array-contains', currentUser?.email?.toLowerCase())
         );
 
         const [createdSnap, joinedSnap] = await Promise.all([
@@ -341,6 +345,13 @@ export default function App() {
     return match ? (work.status === WorkStatus.APPROVED ? match.approvedHours : match.initialHours) : 0;
   };
 
+  // Extract unique categories and months for filtering
+  const categories = Array.from(new Set([...categoriesList, ...works.map(w => w.category)]));
+  const months = Array.from(new Set([
+    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
+    ...works.map(w => w.month)
+  ])).sort().reverse();
+
   // Filter local tasks list based on inputs
   const displayedWorks = works.filter(w => {
     const matchesSearch = !searchFilter.trim() || 
@@ -349,21 +360,19 @@ export default function App() {
     
     const matchesCategory = categoryFilter === 'all' || w.category === categoryFilter;
     const matchesStatus = statusFilter === 'all' || w.status === statusFilter;
+    const matchesMonth = monthFilter === 'all' || w.month === monthFilter;
 
-    return matchesSearch && matchesCategory && matchesStatus;
+    return matchesSearch && matchesCategory && matchesStatus && matchesMonth;
   });
 
   // Calculate high-level counters for dashboard
   const userMyAllocatedApprovedHours = works
-    .filter(w => w.status === WorkStatus.APPROVED)
+    .filter(w => (monthFilter === 'all' || w.month === monthFilter) && w.status === WorkStatus.APPROVED)
     .reduce((sum, w) => sum + getMyHoursInWork(w), 0);
 
   const userMyAllocatedPendingHours = works
-    .filter(w => w.status === WorkStatus.PENDING)
+    .filter(w => (monthFilter === 'all' || w.month === monthFilter) && w.status === WorkStatus.PENDING)
     .reduce((sum, w) => sum + getMyHoursInWork(w), 0);
-
-  // Extract unique categories for filtering
-  const categories = Array.from(new Set([...categoriesList, ...works.map(w => w.category)]));
 
   // Loader state
   if (loading) {
@@ -435,6 +444,7 @@ export default function App() {
                   approvedHours={userMyAllocatedApprovedHours}
                   pendingHours={userMyAllocatedPendingHours}
                   onOpenDeclaimForm={() => setShowDeclaimForm(true)}
+                  monthFilter={monthFilter}
                 />
               </div>
             )}
@@ -450,7 +460,10 @@ export default function App() {
                 setStatusFilter={setStatusFilter}
                 searchFilter={searchFilter}
                 setSearchFilter={setSearchFilter}
+                monthFilter={monthFilter}
+                setMonthFilter={setMonthFilter}
                 categories={categories}
+                months={months}
               />
 
               {/* Tasks List feed */}
@@ -508,6 +521,9 @@ export default function App() {
         {activeTab === 'reports' && (
           <MonthlyReport
             works={works}
+            monthFilter={monthFilter}
+            setMonthFilter={setMonthFilter}
+            months={months}
           />
         )}
 
@@ -518,6 +534,9 @@ export default function App() {
             currentUser={userProfile}
             onSelectWork={(w) => setActiveSelectedWork(w)}
             onRefresh={loadCoreData}
+            monthFilter={monthFilter}
+            setMonthFilter={setMonthFilter}
+            months={months}
           />
         )}
 
@@ -548,8 +567,7 @@ export default function App() {
       {/* Corporate footer */}
       <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400">
         <div className="max-w-7xl mx-auto px-4">
-          <p>© 2026 Cao đẳng FPT Polytechnic. HourFlow - Hệ thống Quy đổi giờ công tác giảng viên.</p>
-          <p className="mt-1 font-semibold text-slate-300">Firestore Cloud Sync Cluster v7.2 • Secure ABAC Verified</p>
+          <p>© 2026 Bộ môn Ứng dụng Phần mềm - FPT Polytechnic</p>
         </div>
       </footer>
 

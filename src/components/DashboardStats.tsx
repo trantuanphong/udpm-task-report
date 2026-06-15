@@ -5,20 +5,26 @@ interface DashboardStatsProps {
   approvedHours: number;
   pendingHours: number;
   onOpenDeclaimForm: () => void;
+  monthFilter: string;
 }
 
 export default function DashboardStats({
   approvedHours,
   pendingHours,
-  onOpenDeclaimForm
+  onOpenDeclaimForm,
+  monthFilter
 }: DashboardStatsProps) {
+  const monthDisplay = monthFilter === 'all' 
+    ? 'Tất cả thời gian' 
+    : `Tháng ${monthFilter.split('-')[1]}/${monthFilter.split('-')[0]}`;
+
   return (
     <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-sm relative overflow-hidden" id="lecturer-summary-panel">
       {/* Abstract lines */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl -mr-10 -mt-10" />
       
       <div className="font-extrabold uppercase tracking-widest text-[9px] text-orange-400">
-        Phân bổ cá nhân
+        Phân bổ cá nhân ({monthDisplay})
       </div>
       <h3 className="text-md font-bold mt-1">Giờ quy đổi nhận định</h3>
       <p className="text-[10px] text-slate-400">Thống kê giờ được ghi nhận của bạn</p>

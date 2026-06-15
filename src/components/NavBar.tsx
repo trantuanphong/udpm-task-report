@@ -29,13 +29,13 @@ export default function NavBar({
           </div>
           <div>
             <h1 className="text-md sm:text-lg font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-              HourFlow
+              FPL UDPM
               <span className="text-xs bg-orange-50 text-orange-600 border border-orange-200 px-2 py-0.5 rounded font-black uppercase tracking-wider">
                 FPT Polytechnic
               </span>
             </h1>
             <p className="text-xs text-slate-400 font-medium">
-              Hệ thống Quy đổi giờ công tác giảng viên
+              Bộ môn Ứng dụng Phần mềm
             </p>
           </div>
         </div>
@@ -124,16 +124,18 @@ export default function NavBar({
             </button>
           </>
         )}
-        <button
-          onClick={() => setActiveTab('reports')}
-          className={`text-xs font-bold py-3 px-1 border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-            activeTab === 'reports' 
-              ? 'border-orange-500 text-orange-600' 
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Thống kê & Đột xuất Báo cáo
-        </button>
+        {userProfile && userProfile.role === UserRole.HEAD && (
+          <button
+            onClick={() => setActiveTab('reports')}
+            className={`text-xs font-bold py-3 px-1 border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
+              activeTab === 'reports' 
+                ? 'border-orange-500 text-orange-600' 
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Thống kê
+          </button>
+        )}
       </div>
     </header>
   );
